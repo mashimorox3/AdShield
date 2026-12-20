@@ -5,6 +5,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.nio.file.Files
 
 class OtaUpdateManagerTest {
 
@@ -69,5 +71,22 @@ class OtaUpdateManagerTest {
         assertNotNull(ghRelease)
         assertEquals("2.3.0", ghRelease!!.versionName)
         assertEquals("https://example.com/AdShield.apk", ghRelease.apkUrl)
+    }
+
+    @Test
+    fun cleansUpDownloadedApkFilesOnly() {
+        val tempDir = Files.createTempDirectory("adshield_ota_test").toFile()
+        try {
+            val apk1 = File(tempDir, "AdShield-v2.1.0.apk").apply { writeText("fake-apk") }
+            val keepFile = File(tempDir, "notes.txt").apply { writeText("keep") }
+
+            val deleted = OtaUpdateManager.cleanupDownloadedApks(tempDir)
+            assertEquals(1, deleted)
+            assertFalse(apk1.exists())
+            assertTrue(keepFile.exists())
+            assertEquals("mashimorox3/AdShield", OtaUpdateManager.DEFAULT_OTA_SOURCE)
+        } finally {
+            tempDir.deleteRecursively()
+        }
     }
 }

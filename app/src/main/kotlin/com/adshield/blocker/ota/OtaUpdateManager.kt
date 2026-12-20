@@ -53,11 +53,12 @@ object OtaUpdateManager {
     private const val KEY_LAST_AUTO_CHECK = "ota_last_auto_check"
     private const val AUTO_CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L
     private const val APP_NAME_PREFIX = "AdShield"
+    const val DEFAULT_OTA_SOURCE = "mashimorox3/AdShield"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var downloadJob: Job? = null
 
-    private val _sourceUrl = MutableStateFlow("")
+    private val _sourceUrl = MutableStateFlow(DEFAULT_OTA_SOURCE)
     val sourceUrl: StateFlow<String> = _sourceUrl.asStateFlow()
 
     private val _uiState = MutableStateFlow<OtaUiState>(OtaUiState.Idle)
@@ -69,14 +70,35 @@ object OtaUpdateManager {
     @Synchronized
     fun init(context: Context) {
         if (initialized) return
-        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        _sourceUrl.value = prefs.getString(KEY_SOURCE, "") ?: ""
+        val appCtx = context.applicationContext
+        val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val saved = prefs.getString(KEY_SOURCE, null)?.trim().orEmpty()
+        _sourceUrl.value = saved.ifBlank { DEFAULT_OTA_SOURCE }
         initialized = true
+        // Auto-delete previously downloaded OTA APK files right after app launches post-install
+        scope.launch {
+            if (downloadJob?.isActive != true) {
+                cleanupDownloadedApks(File(appCtx.cacheDir, "updates"))
+            }
+        }
+    }
+
+    fun cleanupDownloadedApks(updatesDir: File): Int {
+        if (!updatesDir.exists() || !updatesDir.isDirectory) return 0
+        var deleted = 0
+        updatesDir.listFiles()?.forEach { file ->
+            if (file.isFile && file.name.endsWith(".apk", ignoreCase = true)) {
+                if (runCatching { file.delete() }.getOrDefault(false)) {
+                    deleted++
+                }
+            }
+        }
+        return deleted
     }
 
     fun saveSourceUrl(context: Context, rawSource: String) {
         init(context)
-        val clean = rawSource.trim()
+        val clean = rawSource.trim().ifBlank { DEFAULT_OTA_SOURCE }
         _sourceUrl.value = clean
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()

@@ -109,11 +109,7 @@ fun OtaUpdateCard(modifier: Modifier = Modifier) {
             }
 
             Text(
-                text = if (sourceUrl.isBlank()) {
-                    "Chưa cấu hình nguồn OTA (hỗ trợ GitHub user/repo hoặc Wi-Fi LAN từ máy tính)."
-                } else {
-                    "Nguồn: $sourceUrl"
-                },
+                text = "Nguồn: ${sourceUrl.ifBlank { OtaUpdateManager.DEFAULT_OTA_SOURCE }} · Tự xóa APK sau khi cài",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -253,10 +249,15 @@ fun OtaUpdateCard(modifier: Modifier = Modifier) {
                         value = draftSource,
                         onValueChange = { draftSource = it },
                         label = { Text("GitHub repo hoặc URL update.json") },
-                        placeholder = { Text("vd: 192.168.1.10:8765 hoặc user/repo") },
+                        placeholder = { Text("Mặc định: ${OtaUpdateManager.DEFAULT_OTA_SOURCE}") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    TextButton(
+                        onClick = { draftSource = OtaUpdateManager.DEFAULT_OTA_SOURCE }
+                    ) {
+                        Text("Dùng nguồn GitHub mặc định (${OtaUpdateManager.DEFAULT_OTA_SOURCE})")
+                    }
                 }
             },
             confirmButton = {
@@ -264,9 +265,7 @@ fun OtaUpdateCard(modifier: Modifier = Modifier) {
                     onClick = {
                         OtaUpdateManager.saveSourceUrl(context, draftSource)
                         showConfigDialog = false
-                        if (draftSource.isNotBlank()) {
-                            scope.launch { OtaUpdateManager.checkForUpdate(context) }
-                        }
+                        scope.launch { OtaUpdateManager.checkForUpdate(context) }
                     }
                 ) {
                     Text("Lưu & Kiểm tra")
